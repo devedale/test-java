@@ -832,38 +832,6 @@ Rubrica/
 > | ⬜ Bianco / grigio | Elemento richiesto da `Requisiti Progetto Rubrica` |
 > | 🔵 **Blu** | Aggiunta architetturale oltre i requisiti minimi del documento |
 
----
-
-### Navigation Diagram
-
-Cliccare un nodo per navigare alla sezione corrispondente.
-
-```mermaid
-flowchart LR
-    NAV(["Diagrammi UML"])
-    RT["Tabelle Requisiti"]
-    UC["Use Case"]
-    PG["Package Graph"]
-    CD["Class Diagram"]
-    SD["Sequence Diagrams"]
-    DEP["Deployment"]
-
-    NAV --> RT
-    NAV --> UC
-    NAV --> PG
-    NAV --> CD
-    NAV --> SD
-    NAV --> DEP
-
-    click RT "#tabelle-requisiti"
-    click UC "#use-case"
-    click PG "#package-graph"
-    click CD "#class-diagram"
-    click SD "#sequence-diagrams"
-    click DEP "#deployment"
-
-    style NAV fill:#333,color:#fff,stroke:#222
-```
 
 ---
 
