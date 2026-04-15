@@ -29,7 +29,7 @@ chmod +x run.sh build.sh
 ./run.sh
 ```
 
-Questo è tutto. `run.sh` si occupa di costruire l'immagine Docker, gestire il
+`run.sh` si occupa di costruire l'immagine Docker, gestire il
 display grafico X11 e avviare l'applicazione. I test automatici vengono eseguiti
 in parallelo e il loro output appare direttamente nel terminale.
 
@@ -64,8 +64,8 @@ una sessione SSH senza X11 forwarding (vedi sezione [Avvio — scegli il tuo sce
 
 ## Panoramica architetturale
 
-Il progetto implementa un'architettura a **quattro layer** con separazione netta
-delle responsabilità e un middleware di logging trasversale:
+Il progetto implementa un'architettura a **tre layer** con separazione netta
+delle responsabilità model-repository-service e un middleware di logging trasversale:
 
 ```
   ┌─────────────────────────────────────────────────────────┐
@@ -78,6 +78,9 @@ delle responsabilità e un middleware di logging trasversale:
   │  REPOSITORY  ·  PersonaRepository (interfaccia)         │
   │              ├── FilePersonaRepository  (modalità FILE) │  repository/
   │              └── DbPersonaRepository   (modalità DB)    │
+  ├─────────────────────────────────────────────────────────┤
+  │  MODEL  ·  Persona                                      │  model/
+  │           entità di dominio — solo dati, nessuna logica │
   ├─────────────────────────────────────────────────────────┤
   │  CONFIG  ·  RepositoryFactory  ·  app.properties        │  config/
   │           seleziona l'implementazione a runtime         │
@@ -831,7 +834,6 @@ Rubrica/
 > |--------|-------------|
 > | ⬜ Bianco / grigio | Elemento richiesto da `Requisiti Progetto Rubrica` |
 > | 🔵 **Blu** | Aggiunta architetturale oltre i requisiti minimi del documento |
-
 
 ---
 
