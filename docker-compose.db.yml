@@ -1,0 +1,56 @@
+# docker-compose.db.yml — Override modalità DATABASE (EX-05)
+#
+# Le credenziali e la modalità vengono lette da .env (copia di .env.example).
+# Da usare insieme al file base:
+#   docker-compose -f docker-compose.yml -f docker-compose.db.yml up --build
+#   oppure più semplicemente:  ./run.sh --db
+#   oppure impostando PERSISTENCE_MODE=db in .env e lanciando: ./run.sh
+
+version: "3.8"
+
+services:
+
+  app:
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - XAUTHORITY=/tmp/.Xauthority
+      # Sovrascrive la modalità di persistenza definita in app.properties
+      - PERSISTENCE_TYPE=db
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_NAME=${DB_NAME:-rubrica}
+      - DB_USER=${DB_USER:-rubrica_user}
+      - DB_PASSWORD=${DB_PASSWORD:-rubrica_pass}
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${HOME}/.Xauthority:/tmp/.Xauthority:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # ─── Database MySQL (EX-05) ─────────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: rubrica-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${DB_NAME:-rubrica}
+      MYSQL_USER: ${DB_USER:-rubrica_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-rubrica_pass}
+    ports:
+      # Porta locale 3307 per evitare conflitti con istanze MySQL già in uso.
+      - "3307:3306"
+    volumes:
+      - rubrica-mysql-data:/var/lib/mysql
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost",
+             "-u${DB_USER:-rubrica_user}", "-p${DB_PASSWORD:-rubrica_pass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  rubrica-mysql-data:
+    driver: local

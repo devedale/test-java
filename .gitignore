@@ -1,0 +1,156 @@
+# =============================================================================
+# .gitignore — Progetto Rubrica
+# Copre: Java/Eclipse, Maven, Python (SDD tooling), OS, dati runtime, credenziali
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Java — compilati e artefatti
+# -----------------------------------------------------------------------------
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+
+# Ma il JAR finale di distribuzione viene tracciato solo se esplicitamente aggiunto:
+# git add -f Rubrica.jar
+!Rubrica.jar
+
+# -----------------------------------------------------------------------------
+# Directory di build
+# -----------------------------------------------------------------------------
+bin/
+out/
+build/
+target/
+dist/
+
+# -----------------------------------------------------------------------------
+# Eclipse IDE
+# -----------------------------------------------------------------------------
+.classpath
+.project
+.settings/
+.factorypath
+
+# -----------------------------------------------------------------------------
+# IntelliJ IDEA (nel caso si usi in alternativa a Eclipse)
+# -----------------------------------------------------------------------------
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# -----------------------------------------------------------------------------
+# NetBeans
+# -----------------------------------------------------------------------------
+nbproject/
+nbbuild/
+nbdist/
+.nb-gradle/
+
+# -----------------------------------------------------------------------------
+# VS Code (workspace settings locali — non il progetto)
+# -----------------------------------------------------------------------------
+.vscode/settings.json
+.vscode/launch.json
+.vscode/tasks.json
+# Manteniamo .vscode/extensions.json se presente (consigliato al team)
+
+# -----------------------------------------------------------------------------
+# Python — SDD tooling (scripts/, validate_spec.py, ecc.)
+# -----------------------------------------------------------------------------
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+pip-log.txt
+
+# -----------------------------------------------------------------------------
+# Dati runtime — generati dall'applicazione durante l'esecuzione
+# Non appartengono al codice sorgente
+# -----------------------------------------------------------------------------
+informazioni.txt
+informazioni/
+data/
+
+# -----------------------------------------------------------------------------
+# Configurazione sensibile — credenziali DB (mai in repository)
+# L'utente che installa compila questo file localmente (vedi spec.md §13)
+# -----------------------------------------------------------------------------
+credenziali_database.properties
+
+# Pacchetto di consegna — generato da build.sh package, non in repository
+consegna
+consegna.zip
+dist/
+
+# .env contiene credenziali locali — ignorato. Usa .env.example come template.
+.env
+# .env.example è tracciato: serve come documentazione/template per il team
+
+# app.properties è tracciato (non contiene credenziali, solo tipo persistenza)
+# Se in futuro dovesse contenere dati sensibili, aggiungere qui.
+
+# -----------------------------------------------------------------------------
+# Sistema operativo
+# -----------------------------------------------------------------------------
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+
+# -----------------------------------------------------------------------------
+# File temporanei e log
+# -----------------------------------------------------------------------------
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*.bak
+*.orig
+
+# Log dei test automatici generato da run.sh
+test-output.log
+
+# -----------------------------------------------------------------------------
+# File Markdown generati automaticamente da strumenti AI / CI
+# -----------------------------------------------------------------------------
+CHANGES.md
+DIFF.md
+SUMMARY.md
+AI_NOTES.md
+
+# -----------------------------------------------------------------------------
+# Documentazione e meta-file di progetto (spec, requisiti, SDD tooling)
+# Tracciato solo: .speckit/state/shared-state.yaml
+# -----------------------------------------------------------------------------
+spec.md
+requisiti.md
+DocumentoRequisiti.txt
+
+# SDD tooling — scripts, riferimenti, template: uso locale, non fanno parte del codice
+scripts/
+references/
+templates/
+
+# Tutta la cartella .speckit tranne lo shared-state.yaml
+.speckit/*
+!.speckit/
+!.speckit/state/
+!.speckit/state/shared-state.yaml

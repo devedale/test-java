@@ -1,0 +1,21 @@
+# credenziali_database.properties
+# ---------------------------------------------------------------
+# File di configurazione per la connessione al database MySQL.
+# Rinominare questo file in:  credenziali_database.properties
+# e sostituire i valori con le credenziali del proprio sistema MySQL.
+# ---------------------------------------------------------------
+
+# Indirizzo IP (o hostname) del server MySQL
+db.host=127.0.0.1
+
+# Porta del server MySQL (default: 3306)
+db.port=3306
+
+# Nome del database da usare (deve esistere — vedi schema_database.sql)
+db.name=rubrica
+
+# Nome utente MySQL con accesso al database
+db.user=root
+
+# Password dell'utente MySQL
+db.password=

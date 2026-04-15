@@ -1,0 +1,738 @@
+# =============================================================================
+# shared-state.yaml — Progetto Rubrica
+# Versione spec: 1.0.0   |   Data: 2026-04-15
+# Riferimento documento requisiti: DocumentoRequisiti.txt
+# Riferimento specifica tecnica:   spec.md
+#
+# REGOLA FONDAMENTALE (Implicit Deny):
+#   Nessuna unità di codice può essere implementata se il relativo nodo
+#   non è presente in questo file con status: approved.
+#   Il ciclo obbligatorio è: RED (test fallisce) → GREEN (impl.) → REFACTOR.
+# =============================================================================
+
+system:
+  name: Rubrica
+  version: "1.0.0"
+  language: Java
+  java_version: "11"
+  ui_framework: Swing
+  test_framework: JUnit5
+  build_output: Rubrica.jar
+  persistence_default: file
+  status: approved
+
+  policy:
+    require_failing_test_first: true        # TDD Iron Law — nessun codice senza test rosso
+    allow_code_generation: approved_only    # solo unità con status: approved
+    no_production_code_before_red: true
+    test_location: src/test/java/rubrica
+    source_location: src/main/java/rubrica
+
+# =============================================================================
+# MODULI
+# =============================================================================
+
+modules:
+
+  # ---------------------------------------------------------------------------
+  - id: MOD-001
+    name: model
+    package: rubrica.model
+    description: >
+      Entità di dominio pure. Nessuna logica applicativa, nessun accesso
+      a risorse esterne. Solo campi, costruttori, getter/setter, toString.
+    status: approved
+    depends_on: []
+
+    units:
+
+      - id: UNIT-001
+        class: Persona
+        package: rubrica.model
+        status: approved
+        responsibility: >
+          Rappresenta un singolo contatto della rubrica.
+          È il DTO fondamentale dell'intera applicazione.
+        fields:
+          - { name: nome,      type: String, required: true }
+          - { name: cognome,   type: String, required: true }
+          - { name: indirizzo, type: String, required: false }
+          - { name: telefono,  type: String, required: true }
+          - { name: eta,       type: int,    required: true }
+        methods:
+          - costruttore completo (tutti i campi)
+          - costruttore vuoto
+          - getter/setter per ogni campo
+          - toString() — formato "COGNOME Nome"
+        tdd_tests:
+          - file: PersonaTest.java
+            cases:
+              - "costruttoreCompleto_valorizzaTuttiICampi"
+              - "toString_restituisceFormatoCognomeNome"
+              - "setNome_aggiornaIlCampo"
+              - "setCognome_aggiornaIlCampo"
+              - "setEta_aggiornaIlCampo"
+        forbidden:
+          - CRUD
+          - business logic
+          - validazione
+          - accesso DB o file
+
+      - id: UNIT-002
+        class: Utente
+        package: rubrica.model
+        status: approved
+        scope: extra-EX02
+        responsibility: >
+          Rappresenta un utente autenticato del sistema.
+          Usato esclusivamente nell'evoluzione extra EX-02 (login).
+        fields:
+          - { name: username,      type: String, required: true }
+          - { name: passwordHash,  type: String, required: true,
+              note: "SHA-256 dell'input utente — mai testo in chiaro" }
+        methods:
+          - costruttore completo
+          - getter/setter per ogni campo
+        tdd_tests:
+          - file: UtenteTest.java
+            cases:
+              - "costruttore_valorizzaUsernameEPasswordHash"
+              - "passwordHash_nonDeveMaiEssereTestoInChiaro"
+        forbidden:
+          - logica di autenticazione (delegata ad AuthService)
+
+  # ---------------------------------------------------------------------------
+  - id: MOD-002
+    name: repository
+    package: rubrica.repository
+    description: >
+      Accesso ai dati. Espone interfacce e implementazioni intercambiabili.
+      La selezione dell'implementazione concreta è demandata a RepositoryFactory
+      tramite il valore persistence.type in app.properties.
+    status: approved
+    depends_on: [MOD-001]
+
+    units:
+
+      - id: UNIT-003
+        class: PersonaRepository
+        type: interface
+        package: rubrica.repository
+        status: approved
+        responsibility: >
+          Contratto CRUD per l'entità Persona. Tutte le implementazioni
+          devono rispettare questo contratto senza deroghe.
+        methods:
+          - "void add(Persona p)"
+          - "void update(int index, Persona p)"
+          - "void delete(int index)"
+          - "List<Persona> findAll()"
+          - "void saveAll(List<Persona> persone)"
+          - "List<Persona> loadAll()"
+        tdd_tests:
+          - note: >
+              Interfaccia — i test sono sui contratti delle implementazioni.
+              Ogni implementazione concreta deve soddisfare lo stesso set
+              di test tramite classe base astratta (contract test).
+
+      - id: UNIT-004
+        class: FilePersonaRepository
+        implements: PersonaRepository
+        package: rubrica.repository
+        status: approved
+        responsibility: >
+          Persistenza su file di testo informazioni.txt con separatore ";".
+          Lettura con Scanner, scrittura con PrintStream.
+          Se il file non esiste all'avvio, non viene generata alcuna eccezione.
+        file_format:
+          separator: ";"
+          columns: [nome, cognome, indirizzo, telefono, eta]
+          example: "Steve;Jobs;via Cupertino 13;0612344;56"
+        tdd_tests:
+          - file: FilePersonaRepositoryTest.java
+            cases:
+              - "loadAll_fileInesistente_restituisceListaVuota"
+              - "saveAll_scriveTutteLePersoneNelFormatoCorretto"
+              - "loadAll_dopoSaveAll_restituisceGliStessiDati"
+              - "saveAll_sovrascriveTuttoIlFileSempre"
+              - "loadAll_rigaMalformata_saltaLaRigaSenzaEccezione"
+
+      - id: UNIT-005
+        class: DbPersonaRepository
+        implements: PersonaRepository
+        package: rubrica.repository
+        status: approved
+        scope: extra-EX05
+        responsibility: >
+          Persistenza via JDBC su MySQL. Credenziali lette da
+          credenziali_database.properties. Richiede MySQL Connector/J.
+        tdd_tests:
+          - file: DbPersonaRepositoryTest.java
+            cases:
+              - "add_inserisceRigaInDb"
+              - "findAll_restituisceRighePresenti"
+              - "delete_rimuoveRigaCorretta"
+              - "update_aggiornaRigaCorretta"
+            note: "Usare database H2 in-memory per i test — non MySQL reale"
+
+      - id: UNIT-006
+        class: UtenteRepository
+        type: interface
+        package: rubrica.repository
+        status: approved
+        scope: extra-EX02
+        responsibility: >
+          Contratto di accesso agli Utente persistiti su DB.
+          Usato da AuthService per verificare le credenziali di login.
+        methods:
+          - "Optional<Utente> findByUsername(String username)"
+        tdd_tests:
+          - note: >-
+              Interfaccia — i test sono sulle implementazioni concrete
+              tramite contract test (DbUtenteRepositoryTest).
+
+      - id: UNIT-007
+        class: DbUtenteRepository
+        implements: UtenteRepository
+        package: rubrica.repository
+        status: approved
+        scope: extra-EX02
+        responsibility: >-
+          Implementazione JDBC di UtenteRepository su MySQL.
+          Recupera gli Utente dalla tabella utente confrontando username e passwordHash.
+        tdd_tests:
+          - file: DbUtenteRepositoryTest.java
+            cases:
+              - "findByUsername_utenteEsistente_restituisceUtente"
+              - "findByUsername_utenteAssente_restituisceEmpty"
+
+  # ---------------------------------------------------------------------------
+  - id: MOD-003
+    name: validation
+    package: rubrica.validation
+    description: >
+      Validator specializzati e stateless. Invocati esclusivamente dal Service
+      prima di qualsiasi operazione su repository. Un fallimento di validazione
+      lancia ValidationException e blocca l'operazione.
+    status: approved
+    depends_on: [MOD-001]
+
+    units:
+
+      - id: UNIT-008
+        class: NameValidator
+        package: rubrica.validation
+        status: approved
+        responsibility: "Valida nome e cognome"
+        rules:
+          - non vuoto
+          - lunghezza 1–100 caratteri
+        method: "void validate(String value, String fieldName) throws ValidationException"
+        tdd_tests:
+          - file: NameValidatorTest.java
+            cases:
+              - "validate_nomeValido_nonLanciaEccezione"
+              - "validate_nomeVuoto_lanciaValidationException"
+              - "validate_nomeNull_lanciaValidationException"
+              - "validate_nomeTroppoLungo_lanciaValidationException"
+              - "validate_nomeUnCarattere_nonLanciaEccezione"
+
+      - id: UNIT-009
+        class: PhoneValidator
+        package: rubrica.validation
+        status: approved
+        responsibility: "Valida il numero di telefono"
+        rules:
+          - non vuoto
+          - solo cifre (ammessi opzionalmente +, -, spazi)
+          - lunghezza 5–15 caratteri dopo normalizzazione
+        method: "void validate(String telefono) throws ValidationException"
+        tdd_tests:
+          - file: PhoneValidatorTest.java
+            cases:
+              - "validate_telefonoNumericoValido_nonLanciaEccezione"
+              - "validate_telefonoConPrefisso_nonLanciaEccezione"
+              - "validate_telefonoVuoto_lanciaValidationException"
+              - "validate_telefonoConLettere_lanciaValidationException"
+              - "validate_telefonoTroppoCorto_lanciaValidationException"
+
+      - id: UNIT-010
+        class: AgeValidator
+        package: rubrica.validation
+        status: approved
+        responsibility: "Valida l'età"
+        rules:
+          - range 0–120 inclusi
+        method: "void validate(int eta) throws ValidationException"
+        tdd_tests:
+          - file: AgeValidatorTest.java
+            cases:
+              - "validate_etaZero_nonLanciaEccezione"
+              - "validate_eta120_nonLanciaEccezione"
+              - "validate_etaNegativa_lanciaValidationException"
+              - "validate_eta121_lanciaValidationException"
+
+      - id: UNIT-011
+        class: PasswordValidator
+        package: rubrica.validation
+        status: approved
+        scope: extra-EX02
+        responsibility: "Valida la password utente"
+        rules:
+          - lunghezza minima 6 caratteri
+        method: "void validate(String password) throws ValidationException"
+        tdd_tests:
+          - file: PasswordValidatorTest.java
+            cases:
+              - "validate_passwordSeiCaratteri_nonLanciaEccezione"
+              - "validate_passwordCorta_lanciaValidationException"
+              - "validate_passwordNull_lanciaValidationException"
+
+  # ---------------------------------------------------------------------------
+  - id: MOD-004
+    name: exception
+    package: rubrica.exception
+    description: >
+      Eccezioni custom del dominio. Permettono alla View di distinguere
+      il tipo di errore e mostrare messaggi appropriati all'utente.
+    status: approved
+    depends_on: []
+
+    units:
+
+      - id: UNIT-012
+        class: ValidationException
+        extends: RuntimeException
+        package: rubrica.exception
+        status: approved
+        responsibility: >
+          Lanciata dai Validator quando un campo non supera le regole.
+          Contiene il messaggio localizzato da mostrare all'utente.
+        tdd_tests:
+          - file: ValidationExceptionTest.java
+            cases:
+              - "costruttore_messaggioDisponibileViaGetMessage"
+
+      - id: UNIT-013
+        class: ContactNotFoundException
+        extends: RuntimeException
+        package: rubrica.exception
+        status: approved
+        responsibility: >
+          Lanciata dal Repository quando un indice o un ID non esiste.
+        tdd_tests:
+          - file: ContactNotFoundExceptionTest.java
+            cases:
+              - "costruttore_messaggioDisponibileViaGetMessage"
+
+      - id: UNIT-014
+        class: PersistenceException
+        extends: RuntimeException
+        package: rubrica.exception
+        status: approved
+        responsibility: >
+          Lanciata dal Repository in caso di errore I/O su file o DB.
+          Il Service la cattura e la converte in messaggio utente.
+        tdd_tests:
+          - file: PersistenceExceptionTest.java
+            cases:
+              - "costruttore_wrapsIOException"
+
+      - id: UNIT-015
+        class: AuthException
+        extends: RuntimeException
+        package: rubrica.exception
+        status: approved
+        scope: extra-EX02
+        responsibility: "Lanciata da AuthService in caso di credenziali errate"
+        tdd_tests:
+          - file: AuthExceptionTest.java
+            cases:
+              - "costruttore_messaggioLoginErrato"
+
+  # ---------------------------------------------------------------------------
+  - id: MOD-005
+    name: service
+    package: rubrica.service
+    description: >
+      Business logic, validazione e orchestrazione. È l'unico layer con
+      cui la View è autorizzata a comunicare. Invoca i Validator prima
+      di delegare al Repository.
+    status: approved
+    depends_on: [MOD-001, MOD-002, MOD-003, MOD-004, MOD-006]
+
+    units:
+
+      - id: UNIT-016
+        class: PersonaService
+        package: rubrica.service
+        status: approved
+        responsibility: >
+          Gestisce il ciclo di vita dei contatti: creazione, modifica,
+          eliminazione e lettura. Valida ogni input prima di toccare
+          il repository. Delega il logging alla chain.
+        methods:
+          - "void aggiungi(Persona p)"
+          - "void aggiorna(int index, Persona p)"
+          - "void elimina(int index)"
+          - "List<Persona> getAll()"
+          - "void caricaDaFile()"
+        sequence_per_operazione:
+          - "1. RequestLoggingHandler invocato"
+          - "2. Validator invocati — se fallisce: ValidationException, stop"
+          - "3. ValidationLoggingHandler invocato"
+          - "4. Repository chiamato"
+          - "5. OutcomeLoggingHandler / ErrorLoggingHandler invocato"
+        tdd_tests:
+          - file: PersonaServiceTest.java
+            cases:
+              - "aggiungi_personaValida_delegaAlRepository"
+              - "aggiungi_nomeVuoto_lanciaValidationExceptionSenzaToccarRepository"
+              - "aggiungi_telefonoNonValido_lanciaValidationExceptionSenzaToccarRepository"
+              - "aggiungi_etaFuoriRange_lanciaValidationExceptionSenzaToccarRepository"
+              - "aggiorna_personaValida_delegaAlRepository"
+              - "elimina_indiceValido_delegaAlRepository"
+              - "getAll_restituisceListaDalRepository"
+              - "caricaDaFile_propagaIlRisultatoDalRepository"
+
+      - id: UNIT-017
+        class: AuthService
+        package: rubrica.service
+        status: approved
+        scope: extra-EX02
+        responsibility: >
+          Verifica le credenziali utente confrontando la password fornita
+          (hashata SHA-256) con il valore memorizzato via UtenteRepository.
+        methods:
+          - "boolean login(String username, String password)"
+        tdd_tests:
+          - file: AuthServiceTest.java
+            cases:
+              - "login_credenzialiCorrette_restituisceTrue"
+              - "login_passwordErrata_restituisceFalse"
+              - "login_utenteInesistente_restituisceFalse"
+              - "login_passwordTestoChiaro_nonMatchaHash"
+
+  # ---------------------------------------------------------------------------
+  - id: MOD-006
+    name: logging
+    package: rubrica.logging
+    description: >
+      Chain of Responsibility per il logging applicativo trasversale.
+      Esclusivamente passiva: registra eventi senza interrompere il flusso.
+      Non dipende da service, repository o model — è il contrario.
+    status: approved
+    depends_on: []
+
+    chain_order:
+      - RequestLoggingHandler
+      - ValidationLoggingHandler
+      - OutcomeLoggingHandler
+      - ErrorLoggingHandler
+
+    units:
+
+      - id: UNIT-018
+        class: LoggingHandler
+        type: abstract
+        package: rubrica.logging
+        status: approved
+        responsibility: >
+          Classe base della chain. Ogni handler concreto chiama
+          next.handle() per passare il controllo al successivo.
+        methods:
+          - "void setNext(LoggingHandler next)"
+          - "abstract void handle(LogEvent event)"
+        tdd_tests:
+          - file: LoggingHandlerTest.java
+            cases:
+              - "setNext_propagaIlControllo"
+              - "handleSenzaNext_nonLanciaEccezione"
+
+      - id: UNIT-019
+        class: LogEvent
+        package: rubrica.logging
+        status: approved
+        responsibility: "DTO che trasporta le informazioni di un evento da loggare"
+        fields:
+          - { name: operazione, type: String }
+          - { name: esito,      type: String }
+          - { name: messaggio,  type: String }
+          - { name: timestamp,  type: long }
+        tdd_tests:
+          - file: LogEventTest.java
+            cases:
+              - "costruttore_valorizzaTuttiICampi"
+              - "getTimestamp_restituisceValoreImpostato"
+
+      - id: UNIT-020
+        class: RequestLoggingHandler
+        extends: LoggingHandler
+        package: rubrica.logging
+        status: approved
+        responsibility: "Logga l'ingresso di ogni richiesta al Service"
+        tdd_tests:
+          - file: RequestLoggingHandlerTest.java
+            cases:
+              - "handle_stampeg­giaIngressoRichiesta"
+              - "handle_propagaAlSuccessore"
+
+      - id: UNIT-021
+        class: ValidationLoggingHandler
+        extends: LoggingHandler
+        package: rubrica.logging
+        status: approved
+        responsibility: "Logga l'esito della fase di validazione"
+        tdd_tests:
+          - file: ValidationLoggingHandlerTest.java
+            cases:
+              - "handle_esitoValidazioneOk_stampa"
+              - "handle_esitoValidazioneKo_stampa"
+
+      - id: UNIT-022
+        class: OutcomeLoggingHandler
+        extends: LoggingHandler
+        package: rubrica.logging
+        status: approved
+        responsibility: "Logga il completamento con successo dell'operazione"
+        tdd_tests:
+          - file: OutcomeLoggingHandlerTest.java
+            cases:
+              - "handle_operazioneCompletata_stampaEsito"
+
+      - id: UNIT-023
+        class: ErrorLoggingHandler
+        extends: LoggingHandler
+        package: rubrica.logging
+        status: approved
+        responsibility: "Logga eccezioni e condizioni di errore"
+        tdd_tests:
+          - file: ErrorLoggingHandlerTest.java
+            cases:
+              - "handle_eventoErrore_stampaSuStderr"
+
+  # ---------------------------------------------------------------------------
+  - id: MOD-007
+    name: config
+    package: rubrica.config
+    description: >
+      Factory e configurazione. Isola le dipendenze concrete dal resto
+      dell'applicazione. Legge app.properties per decidere quale
+      implementazione del repository iniettare.
+    status: approved
+    depends_on: [MOD-002]
+
+    units:
+
+      - id: UNIT-024
+        class: RepositoryFactory
+        package: rubrica.config
+        status: approved
+        responsibility: >
+          Legge persistence.type da app.properties e restituisce
+          l'implementazione corretta di PersonaRepository.
+          Consente lo switch file/db senza modificare il Service.
+        methods:
+          - "static PersonaRepository createPersonaRepository()"
+        config_keys:
+          - "persistence.type: file | db"
+          - "data.file.path: informazioni.txt"
+        tdd_tests:
+          - file: RepositoryFactoryTest.java
+            cases:
+              - "create_persistenceTypeFile_restituisceFilePersonaRepository"
+              - "create_persistenceTypeDb_restituisceDbPersonaRepository"
+              - "create_proprietaAssente_defaultSuFile"
+
+  # ---------------------------------------------------------------------------
+  - id: MOD-008
+    name: view
+    package: rubrica.view
+    description: >
+      Layer di presentazione Swing. Comunica ESCLUSIVAMENTE con il Service.
+      Nessuna chiamata diretta a repository o validator.
+      Gestisce ValidationException mostrando JOptionPane all'utente.
+    status: approved
+    depends_on: [MOD-005]
+
+    units:
+
+      - id: UNIT-025
+        class: MainWindow
+        extends: JFrame
+        package: rubrica.view
+        status: approved
+        responsibility: >
+          Finestra principale. Visualizza la JTable dei contatti
+          e i tre bottoni di azione (Nuovo, Modifica, Elimina).
+        components:
+          - "JTable — colonne: Nome, Cognome, Telefono"
+          - "JButton nuovo"
+          - "JButton modifica"
+          - "JButton elimina"
+        layout: BorderLayout (tabella CENTER, bottoni SOUTH)
+        tdd_tests:
+          - file: MainWindowTest.java
+            note: >
+              Test Swing richiedono un approccio headless (GraphicsEnvironment).
+              Verificare solo la logica di controllo (selezione riga, deleghe
+              al service), non il rendering visivo.
+            cases:
+              - "clickModificaSenzaSelezione_mostraJOptionPaneErrore"
+              - "clickEliminaSenzaSelezione_mostraJOptionPaneErrore"
+              - "clickElimina_confermaSì_delegaEliminazioneAlService"
+              - "clickElimina_confermaNo_nessunaDelegaAlService"
+
+      - id: UNIT-026
+        class: EditorPersonaWindow
+        extends: JDialog
+        package: rubrica.view
+        status: approved
+        responsibility: >
+          Dialog modale per inserimento e modifica di una Persona.
+          Aperto in modalità NEW (campi vuoti) o EDIT (campi pre-valorizzati).
+          Il bottone Salva invoca PersonaService; Annulla chiude senza azioni.
+        components:
+          - "JLabel + JTextField per: nome, cognome, indirizzo, telefono, eta"
+          - "JButton salva"
+          - "JButton annulla"
+        open_modes:
+          - NEW:  tutti i campi vuoti
+          - EDIT: campi valorizzati con dati della Persona selezionata
+        tdd_tests:
+          - file: EditorPersonaWindowTest.java
+            cases:
+              - "aperturaModoNew_tuttiICampiVuoti"
+              - "aperturaModoEdit_campiPreValorizzati"
+              - "clickSalva_validazioneKo_finestaNonSiChiude"
+              - "clickAnnulla_chiudeSenzaDelegare"
+
+      - id: UNIT-027
+        class: LoginWindow
+        extends: JDialog
+        package: rubrica.view
+        status: approved
+        scope: extra-EX02
+        responsibility: >
+          Prima finestra all'avvio (EX-02). Se il login ha successo apre
+          MainWindow; altrimenti mostra JOptionPane "Login errato".
+        tdd_tests:
+          - file: LoginWindowTest.java
+            cases:
+              - "loginCorretto_apireMainWindow"
+              - "loginErrato_mostraMessaggioErrore"
+              - "loginErrato_nonApreMainWindow"
+
+  # ---------------------------------------------------------------------------
+  - id: MOD-009
+    name: main
+    package: rubrica
+    description: "Entry point dell'applicazione"
+    status: approved
+    depends_on: [MOD-007, MOD-008]
+
+    units:
+
+      - id: UNIT-028
+        class: Main
+        package: rubrica
+        status: approved
+        responsibility: >
+          Punto di ingresso. Inizializza RepositoryFactory, PersonaService,
+          e lancia la MainWindow (o LoginWindow se EX-02 attivo)
+          sul Event Dispatch Thread di Swing.
+        methods:
+          - "public static void main(String[] args)"
+        tdd_tests:
+          - note: "main() non è testato unitariamente — è testato dai casi di integrazione TC-01..TC-09"
+
+# =============================================================================
+# EVOLUZIONI EXTRA
+# Specificate qui ma con status: pending fino a decisione esplicita.
+# Per attivarle: cambiare status in approved e decommentare le unità scope: extra-*
+# =============================================================================
+
+extras:
+  - id: EX-01
+    title: "Persistenza multi-file (cartella informazioni/)"
+    status: pending
+  - id: EX-02
+    title: "Autenticazione (Utente, LoginWindow, AuthService)"
+    status: pending
+    activates_units: [UNIT-002, UNIT-006, UNIT-007, UNIT-011, UNIT-015, UNIT-017, UNIT-027]
+  - id: EX-03
+    title: "JToolBar con icone nelle finestre"
+    status: pending
+  - id: EX-04
+    title: "Pubblicazione su GitHub"
+    status: pending
+    note: "Non richiede unità di codice — procedura operativa"
+  - id: EX-05
+    title: "Persistenza MySQL (DbPersonaRepository, JDBC)"
+    status: pending
+    activates_units: [UNIT-005]
+    deliverables:
+      - schema_database.sql
+      - credenziali_database.properties
+      - Rubrica.jar
+
+# =============================================================================
+# CASI DI TEST DI ACCETTAZIONE
+# Corrispondono ai TC-* di spec.md — eseguiti manualmente sul JAR finale
+# =============================================================================
+
+acceptance_tests:
+  - id: TC-01
+    description: "Aggiungi persona → verifica presenza in JTable"
+    status: not_run
+  - id: TC-02
+    description: "Aggiungi → seleziona → modifica → verifica campi in editor"
+    status: not_run
+  - id: TC-03
+    description: "Aggiungi 3 → elimina centrale → modifica ultima → verifica coerenza"
+    status: not_run
+  - id: TC-04
+    description: "Aggiungi → chiudi → riapri → verifica persistenza"
+    status: not_run
+  - id: TC-05
+    description: "Verifica contenuto informazioni.txt dopo salvataggio"
+    status: not_run
+  - id: TC-06
+    description: "Modifica senza selezione → JOptionPane errore"
+    status: not_run
+  - id: TC-07
+    description: "Elimina senza selezione → JOptionPane errore"
+    status: not_run
+  - id: TC-08
+    description: "Avvio senza informazioni.txt → nessun errore, tabella vuota"
+    status: not_run
+  - id: TC-09
+    description: "Esecuzione su computer diverso da sviluppo"
+    status: not_run
+
+# =============================================================================
+# TRACCIA STATI DI IMPLEMENTAZIONE
+# Aggiornare man mano che le unità vengono sviluppate con TDD
+# =============================================================================
+
+implementation_status:
+  - { unit: UNIT-001, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-003, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-004, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-008, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-009, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-010, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-012, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-013, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-014, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-016, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-018, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-019, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-020, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-021, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-022, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-023, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-024, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-025, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-026, test_written: false, test_red: false, impl_done: false, refactored: false }
+  - { unit: UNIT-028, test_written: false, test_red: false, impl_done: false, refactored: false }

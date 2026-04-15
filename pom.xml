@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>it.rubrica</groupId>
+    <artifactId>rubrica</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+    <name>Rubrica</name>
+    <description>Gestione contatti — progetto Java Swing con persistenza file/DB</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <maven.compiler.source>${java.version}</maven.compiler.source>
+        <maven.compiler.target>${java.version}</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- Versioni dipendenze -->
+        <junit.version>5.10.2</junit.version>
+        <mockito.version>5.11.0</mockito.version>
+        <surefire.version>3.2.5</surefire.version>
+        <failsafe.version>3.2.5</failsafe.version>
+        <jar.finalName>Rubrica</jar.finalName>
+        <mainClass>rubrica.Main</mainClass>
+    </properties>
+
+    <dependencies>
+
+        <!-- ================================================================
+             Runtime — MySQL Connector/J (EX-05)
+             Necessario per DbPersonaRepository. Scope runtime: non usato
+             nei test unitari (usano mock), incluso nel JAR finale.
+             ================================================================ -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>8.3.0</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- ================================================================
+             Test — H2 (database in-memory per DbPersonaRepositoryTest)
+             Consente di testare DbPersonaRepository senza MySQL reale.
+             Il dialetto MySQL è emulato con MODE=MySQL in H2.
+             ================================================================ -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>2.2.224</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- ================================================================
+             Test — JUnit 5
+             Suite di testing usata per tutti i livelli: unit, modulo, sistema.
+             Surefire esegue *Test.java, Failsafe esegue *IT.java.
+             ================================================================ -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- ================================================================
+             Test — Mockito
+             Usato nei test di PersonaService per isolare il repository
+             senza toccare file o DB. Segue il principio: testa il comportamento,
+             non l'implementazione del collaboratore.
+             ================================================================ -->
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <version>${mockito.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-junit-jupiter</artifactId>
+            <version>${mockito.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <finalName>${jar.finalName}</finalName>
+
+        <plugins>
+
+            <!-- ================================================================
+                 Maven Compiler
+                 ================================================================ -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <source>${java.version}</source>
+                    <target>${java.version}</target>
+                    <encoding>UTF-8</encoding>
+                </configuration>
+            </plugin>
+
+            <!-- ================================================================
+                 Maven Surefire — test unitari e di modulo (*Test.java)
+                 Eseguiti con: mvn test
+                 ================================================================ -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${surefire.version}</version>
+                <configuration>
+                    <includes>
+                        <include>**/*Test.java</include>
+                    </includes>
+                    <!-- Esclude i test di sistema (*IT.java) dalla fase unit -->
+                    <excludes>
+                        <exclude>**/*IT.java</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+
+            <!-- ================================================================
+                 Maven Failsafe — test di sistema e integrazione (*IT.java)
+                 Eseguiti con: mvn verify
+                 I test IT richiedono l'applicazione completa assemblata.
+                 ================================================================ -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>${failsafe.version}</version>
+                <configuration>
+                    <includes>
+                        <include>**/*IT.java</include>
+                    </includes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- ================================================================
+                 Maven Shade — Fat-JAR eseguibile con tutte le dipendenze incluse.
+                 Necessario da quando è stato aggiunto mysql-connector-j (EX-05):
+                 il driver JDBC deve essere presente all'interno del JAR stesso
+                 perché nel container Docker non esiste un classpath esterno.
+                 Il JAR finale rimane eseguibile con doppio clic.
+                 ================================================================ -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.5.2</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals><goal>shade</goal></goals>
+                        <configuration>
+                            <finalName>${jar.finalName}</finalName>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <filters>
+                                <filter>
+                                    <!-- Rimuove file di firma digitale che causano
+                                         SecurityException con fat-jar -->
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                            <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>${mainClass}</mainClass>
+                                </transformer>
+                                <!-- Unisce i file ServiceLoader di JDBC driver -->
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                            </transformers>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+        </plugins>
+    </build>
+
+    <!-- ================================================================
+         Profilo headless — eseguire i test Swing in ambiente senza display.
+         Attivare con: mvn test -Pheadless
+         ================================================================ -->
+    <profiles>
+        <profile>
+            <id>headless</id>
+            <properties>
+                <java.awt.headless>true</java.awt.headless>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <version>${surefire.version}</version>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <java.awt.headless>true</java.awt.headless>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
+</project>

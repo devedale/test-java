@@ -1,0 +1,36 @@
+# docker-compose.yml — Rubrica (modalità FILE, default)
+#
+# Uso consigliato:  ./run.sh
+#   oppure manualmente:
+#     xhost +local:docker
+#     docker-compose up --build
+#
+# Per la modalità con MySQL (EX-05):
+#   ./run.sh --db
+#   oppure:
+#     xhost +local:docker
+#     docker-compose -f docker-compose.yml -f docker-compose.db.yml up --build
+
+version: "3.8"
+
+services:
+
+  # ─── Applicazione Rubrica ───────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rubrica-app
+    # La GUI Swing necessita del socket X11 dell'host.
+    # xhost +local:docker viene eseguito automaticamente da run.sh
+    # Monta il socket X11 e il file di autorizzazione dell'host.
+    # Il file .Xauthority evita la necessità di xhost.
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - XAUTHORITY=/tmp/.Xauthority
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${HOME}/.Xauthority:/tmp/.Xauthority:ro
+      # Bind mount modalità FILE: informazioni.txt leggibile in ./data/ sull'host.
+      # In modalità DB il volume è montato ma ignorato (PERSISTENCE_TYPE=db ha priorità).
+      - ./data:/app/data
