@@ -22,7 +22,7 @@
 bin/
 out/
 build/
-target/
+#target/
 dist/
 
 # -----------------------------------------------------------------------------
@@ -83,8 +83,8 @@ data/
 credenziali_database.properties
 
 # Pacchetto di consegna — generato da build.sh package, non in repository
-consegna
-consegna.zip
+#consegna
+#consegna.zip
 dist/
 
 # .env contiene credenziali locali — ignorato. Usa .env.example come template.

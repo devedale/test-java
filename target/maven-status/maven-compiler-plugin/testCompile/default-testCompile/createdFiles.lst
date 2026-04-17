@@ -1,0 +1,10 @@
+rubrica/validation/PhoneValidatorTest.class
+rubrica/repository/DbPersonaRepositoryTest.class
+rubrica/exception/ValidationExceptionTest.class
+rubrica/exception/PersistenceExceptionTest.class
+rubrica/service/PersonaServiceTest.class
+rubrica/system/RubricaFlowIT.class
+rubrica/exception/ContactNotFoundExceptionTest.class
+rubrica/model/PersonaTest.class
+rubrica/validation/NameValidatorTest.class
+rubrica/validation/AgeValidatorTest.class

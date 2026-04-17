@@ -1,0 +1,10 @@
+/home/wsl-mg-edo/___TEST/src/test/java/rubrica/exception/ContactNotFoundExceptionTest.java
+/home/wsl-mg-edo/___TEST/src/test/java/rubrica/exception/PersistenceExceptionTest.java
+/home/wsl-mg-edo/___TEST/src/test/java/rubrica/exception/ValidationExceptionTest.java
+/home/wsl-mg-edo/___TEST/src/test/java/rubrica/model/PersonaTest.java
+/home/wsl-mg-edo/___TEST/src/test/java/rubrica/repository/DbPersonaRepositoryTest.java
+/home/wsl-mg-edo/___TEST/src/test/java/rubrica/service/PersonaServiceTest.java
+/home/wsl-mg-edo/___TEST/src/test/java/rubrica/system/RubricaFlowIT.java
+/home/wsl-mg-edo/___TEST/src/test/java/rubrica/validation/AgeValidatorTest.java
+/home/wsl-mg-edo/___TEST/src/test/java/rubrica/validation/NameValidatorTest.java
+/home/wsl-mg-edo/___TEST/src/test/java/rubrica/validation/PhoneValidatorTest.java

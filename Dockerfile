@@ -27,11 +27,11 @@ RUN mvn package -DskipTests -q
 # necessarie per AWT/Swing. Alpine (musl) causa HeadlessException anche con DISPLAY.
 FROM eclipse-temurin:21-jre-jammy AS runtime
 
-# Librerie X11 client minimali per Swing/AWT
+# Librerie X11 client minimali per Swing/AWT + Xvfb
 RUN apt-get update -q && \
     apt-get install -y --no-install-recommends \
         libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 \
-        fonts-dejavu-core && \
+        fonts-dejavu-core xvfb xauth x11-apps && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -43,4 +43,4 @@ COPY --from=builder /build/target/Rubrica.jar Rubrica.jar
 # Per renderlo persistente tra i riavvii, montare un volume su /app.
 VOLUME ["/app"]
 
-ENTRYPOINT ["java", "-jar", "Rubrica.jar"]
+ENTRYPOINT ["/bin/bash", "-c", "export DISPLAY=\"${DISPLAY:-:0}\"; java -jar Rubrica.jar"]

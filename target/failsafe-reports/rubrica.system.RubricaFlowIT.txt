@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: rubrica.system.RubricaFlowIT
+-------------------------------------------------------------------------------
+Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.210 s -- in rubrica.system.RubricaFlowIT
